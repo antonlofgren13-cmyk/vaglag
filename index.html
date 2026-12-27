@@ -180,10 +180,10 @@ function build(pts,parts,est){ // parts: {i,j,time,road}
     // vägen som täcker mest av biten
     const L1={};for(let q=i0+1;q<=k;q++)L1[road[q]]=(L1[road[q]]||0)+d[q]-d[q-1];
     const r=Object.entries(L1).sort((x,y)=>y[1]-x[1])[0]?.[0]||'';
-    S.push({i:i0,j:k,p:pts[im],km:a,kmEnd:b,t:t[im],ta:t[i0],tb:t[k],road:r,major:/^E ?\d|^(Riksväg )?\d{1,2}(\.\d+)?$/.test(r)})}
+    S.push({i:i0,j:k,p:pts[im],km:a,kmEnd:b,t:t[im],ta:t[i0],tb:t[k],road:r,major:/^E ?\d{1,2}(\.\d+)?$|^\d{1,2}(\.\d+)?$/.test(r)})}
   return{pts,S,km:tot,time:t.at(-1),est}
 }
-const nice=n=>{n=(n||[]).filter(Boolean);return n.find(x=>/^E ?\d/.test(x))||n.find(x=>/^\d+(\.\d+)?$/.test(x))||n[0]||''};
+const nice=n=>{n=(n||[]).filter(Boolean);return n.find(x=>/^E ?\d{1,2}(\.\d+)?$/.test(x))||n.find(x=>/^\d+(\.\d+)?$/.test(x))||n[0]||''};
 const roadName=r=>!r?'Mindre väg':/^\d/.test(r)?'Väg '+r:r;
 async function routes(a,b){
   try{
@@ -313,7 +313,7 @@ function draw(fit){
   $('key').innerHTML=[...new Set(G.map(g=>g.c))].filter(c=>c>=0).sort().map(c=>`<span><span class="dot" style="background:${col(c)}"></span>${CLS[c]}</span>`).join('');
   $('deps').innerHTML=Array.from({length:13},(_,h)=>{const d=dep0+h*H,q=worst(trip(R,d));return q<0?'':`<button data-d="${d}" aria-pressed="${d===dep}" aria-label="${dayhm(d)}, värst ${CLS[q]}">${hhmm(d)}<i style="background:${col(q)}"></i></button>`}).join('');
   drawAlts();
-  $('list').innerHTML=G.map((g,i)=>{const T=g.v.filter(Boolean).map(v=>Math.round(v.T)),lo=Math.min(...T),hi=Math.max(...T),rd=[...new Set(g.s.map(s=>roadName(s.road)))].slice(0,3).join(', ');
+  $('list').innerHTML=G.map((g,i)=>{const T=g.v.filter(Boolean).map(v=>Math.round(v.T)),lo=Math.min(...T),hi=Math.max(...T),rc={},rd=(g.s.forEach(s=>rc[roadName(s.road)]=(rc[roadName(s.road)]||0)+1),Object.entries(rc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', '));
     const cnt={};g.v.filter(Boolean).forEach(v=>cnt[v.why]=(cnt[v.why]||0)+1);const why=g.v.find(v=>v?.wet)?.why||Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Ingen prognos';
     return`<li><button data-i="${i}"><i style="background:${g.c<0?'#8b96a1':col(g.c)}"></i><b>${CLS[g.c]||'Okänt'}</b><span>${hhmm(dep+g.ta)}–${hhmm(dep+g.tb)}</span><span class="why">${esc(why)}. ${T.length?(lo===hi?lo:lo+' till '+hi)+' °C. ':''}${Math.round(g.kmEnd-g.km)} km på ${esc(rd)}.</span></button></li>`}).join('');
   $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('sheet').classList.remove('open');fitTo(G[b.dataset.i].line.getBounds())};
