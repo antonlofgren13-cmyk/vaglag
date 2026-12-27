@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Väglag</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Väglag">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#15181c" media="(prefers-color-scheme:dark)">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15181c);--ink:light-dark(#17202a,#eef1f4);--dim:light-dark(#56616d,#a3adb8);--line:light-dark(#dfe4e9,#30363d);--field:light-dark(#f1f4f6,#22272d);--btn:light-dark(#17202a,#eef1f4);--btnink:light-dark(#fff,#15181c);
+--c0:#2c9b5c;--c1:#2b7de9;--c2:#f2a100;--c3:#8c62d6;--c4:#d62839}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+#map{position:fixed;inset:0;z-index:0;background:var(--field)}
+.leaflet-control-attribution{font-size:10px}
+.card{background:var(--bg);box-shadow:0 2px 14px #0003}
+#search{position:fixed;z-index:20;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;border-radius:18px;padding:10px}
+.f{display:grid;grid-template-columns:44px 1fr;align-items:center;margin-bottom:6px}
+.f span{font-size:14px;color:var(--dim)}
+input{width:100%;height:44px;border:0;border-radius:11px;background:var(--field);padding:0 12px;font-size:16px}
+#rows{display:grid;grid-template-columns:1fr 44px;gap:0 6px;align-items:center}
+#swap{height:94px;border:0;border-radius:11px;background:var(--field);margin-bottom:6px;font-size:20px}
+.go{display:grid;grid-template-columns:1fr auto;gap:6px}
+.pri{height:44px;border:0;border-radius:11px;background:var(--btn);color:var(--btnink);padding:0 18px;font-weight:650;white-space:nowrap}
+.pri:disabled{opacity:.55}
+#sug{list-style:none;margin:2px 0 6px;padding:0;max-height:240px;overflow:auto}
+#sug button{width:100%;min-height:46px;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:6px 10px}
+#sug small{display:block;color:var(--dim)}
+#mini{width:100%;border:0;background:none;text-align:left;min-height:44px;padding:0 6px;display:flex;align-items:center;gap:10px}
+#mini b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#mini span{color:var(--dim)}
+#msg{margin:8px 4px 2px}
+#sheet{position:fixed;z-index:15;left:0;right:0;bottom:0;max-height:calc(100dvh - 90px);border-radius:20px 20px 0 0;display:flex;flex-direction:column}
+#grip{border:0;background:none;height:30px;flex:none;display:grid;place-items:center}
+#grip::before{content:"";width:44px;height:5px;border-radius:9px;background:var(--line)}
+#body{overflow:auto;padding:0 16px calc(env(safe-area-inset-bottom) + 14px)}
+#sheet:not(.open) .more{display:none}
+h1{font-size:23px;line-height:1.15;margin:0 0 4px;text-wrap:balance}
+h2{font-size:16px;margin:20px 0 8px}
+p{margin:0}.dim{color:var(--dim)}.sm{font-size:14px}
+#strip{display:flex;height:18px;border-radius:9px;overflow:hidden;margin:12px 0 4px}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
+#key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:8px 0 0}
+.dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.row{display:flex;gap:8px;overflow-x:auto;padding:2px;margin:0 -2px}
+.row button{flex:none;border:0;border-radius:12px;background:var(--field);padding:8px 12px;min-height:44px;text-align:left}
+.row button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.row small{display:block;color:var(--dim)}
+.row i{display:block;height:7px;border-radius:4px;margin-top:5px}
+#deps button{padding:8px 10px}
+#list{list-style:none;margin:0;padding:0}
+#list button{display:grid;grid-template-columns:7px 1fr auto;gap:0 12px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 0;text-align:left}
+#list i{border-radius:4px;grid-row:1/3}
+#list b{font-weight:650}
+#list .why{grid-column:2/4;font-size:14px;color:var(--dim)}
+.act{display:grid;margin-top:14px}
+.act a{display:grid;place-items:center;text-decoration:none}
+details{margin-top:18px;font-size:14px;color:var(--dim)}summary{min-height:32px;cursor:pointer}
+.pin{width:18px;height:18px;border-radius:50%;background:var(--bg);border:5px solid var(--ink)}
+@media(min-width:800px){
+ #search{right:auto;width:390px}
+ #sheet{left:10px;right:auto;width:390px;bottom:10px;border-radius:18px}
+}
+@media(prefers-color-scheme:dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.85)}.leaflet-bar a{background:#22272d;color:#eee}.leaflet-container .leaflet-control-attribution{background:#15181ccc;color:#aaa}.leaflet-control-attribution a{color:#9cc3ff}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<form id="search" class="card" autocomplete="off">
+  <button type="button" id="mini" hidden><b></b><span>Ändra</span></button>
+  <div id="form">
+    <div id="rows">
+      <div>
+        <label class="f"><span>Från</span><input id="from" placeholder="Startplats" enterkeyhint="next"></label>
+        <label class="f"><span>Till</span><input id="to" placeholder="Dit du ska" enterkeyhint="go"></label>
+      </div>
+      <button type="button" id="swap" aria-label="Byt plats på start och mål">⇅</button>
+    </div>
+    <ul id="sug" hidden></ul>
+    <div class="go"><input type="datetime-local" id="when" aria-label="Avresetid"><button class="pri" id="go">Visa väglag</button></div>
+  </div>
+  <p id="msg" role="status" hidden></p>
+</form>
+
+<section id="sheet" class="card" hidden aria-label="Väglag längs rutten">
+  <button id="grip" aria-label="Visa mer eller mindre"></button>
+  <div id="body">
+    <h1 id="head"></h1>
+    <p id="sum" class="dim"></p>
+    <div id="strip" role="img"></div>
+    <div class="ends"><span id="t0"></span><span id="t1"></span></div>
+    <div id="key"></div>
+    <div class="more">
+      <h2>Om du åker vid en annan tid</h2>
+      <div id="deps" class="row"></div>
+      <div id="altbox"><h2>Vägval</h2><div id="alts" class="row"></div></div>
+      <h2>Sträcka för sträcka</h2>
+      <ul id="list"></ul>
+      <details><summary>Så räknas väglaget ut</summary>
+        <p>Appen tar vädret timme för timme längs rutten, vid den tid du beräknas vara där. Den följer regn, snö, vägbanans uppskattade temperatur, frost och upptorkning från dygnet innan. E-vägar och riksvägar antas vara bättre plogade och saltade än mindre vägar.</p>
+        <p style="margin-top:8px">Det är en uppskattning, inte en mätning. Lokal halka, till exempel på broar och i skugga, kan missas. Kolla även <a href="https://www.trafikverket.se/trafikinformation/vag/">Trafikverkets väglagskarta</a> innan du åker.</p>
+        <p id="src" style="margin-top:8px"></p></details>
+    </div>
+    <div class="act"><a class="pri" id="gm" target="_blank" rel="noopener">Öppna i Google Maps</a></div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), H=3600;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CLS=['Torrt','Blött','Risk för halka','Snö eller slask','Is, mycket halt'];
+const col=c=>`var(--c${c})`;
+const hhmm=t=>new Date(t*1000).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});
+const dayhm=t=>{const d=new Date(t*1000);return (d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString('sv-SE',{weekday:'short'})+' ')+hhmm(t)};
+const dur=s=>{const m=Math.round(s/60);return (m>=60?Math.floor(m/60)+' h ':'')+m%60+' min'};
+const store={get(k){try{return JSON.parse(localStorage.getItem('vaglag.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('vaglag.'+k,JSON.stringify(v))}catch{}}};
+async function get(url,ms=15000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}
+}
+
+/* ---------- karta ---------- */
+const map=L.map('map',{zoomControl:false}).setView([60,15.5],6);
+map.attributionControl.setPrefix(false);
+if(matchMedia('(min-width:800px)').matches)L.control.zoom({position:'topright'}).addTo(map);
+const mq=matchMedia('(prefers-color-scheme:dark)');
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+
+/* ---------- platser ---------- */
+const place={from:null,to:null};
+const photon=async q=>(await get(`https://photon.komoot.io/api/?limit=5&lat=60&lon=15&q=${encodeURIComponent(q)}`,4000)).features.map(f=>{
+  const p=f.properties;return{name:p.name||[p.street,p.housenumber].filter(Boolean).join(' '),sub:[p.city,p.county,p.country].filter((x,i,a)=>x&&x!==p.name&&a.indexOf(x)===i).join(', '),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}}).filter(p=>p.name);
+const nominatim=async q=>(await get(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=se,no,fi,dk&accept-language=sv&q=${encodeURIComponent(q)}`)).map(p=>({name:p.name||p.display_name.split(',')[0],sub:p.display_name.split(', ').slice(1,3).join(', '),lat:+p.lat,lon:+p.lon}));
+async function resolve(id){
+  const q=$(id).value.trim();
+  if(!q)throw Error(id==='from'?'Skriv var du startar.':'Skriv vart du ska.');
+  if(place[id]?.q===q)return place[id];
+  let hit,fails=0;
+  for(const f of[nominatim,photon]){try{hit=(await f(q))[0]}catch{fails++}if(hit)break}
+  if(!hit)throw Error(fails===2?'Platssökningen svarar inte. Kolla internet och försök igen.':`Hittade inte "${q}". Kolla stavningen eller skriv närmaste ort.`);
+  return place[id]={...hit,q};
+}
+let sugT,sugN=0;
+function suggest(id){
+  clearTimeout(sugT);const q=$(id).value.trim(),n=++sugN;
+  if(q.length<3){$('sug').hidden=true;return}
+  sugT=setTimeout(async()=>{let r=[];try{r=await photon(q)}catch{}
+    if(n!==sugN)return;
+    $('sug').hidden=!r.length;
+    $('sug').innerHTML=r.map((p,i)=>`<li><button type="button" data-i="${i}">${esc(p.name)}<small>${esc(p.sub)}</small></button></li>`).join('');
+    $('sug').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=r[b.dataset.i];
+      $(id).value=p.name;place[id]={...p,q:p.name};hideSug();if(id==='from'&&!$('to').value)$('to').focus()}},350);
+}
+const hideSug=()=>{sugN++;clearTimeout(sugT);$('sug').hidden=true};
+for(const id of['from','to']){$(id).addEventListener('input',()=>suggest(id));$(id).addEventListener('focus',()=>{$(id).select();hideSug()})}
+
+/* ---------- rutt ---------- */
+function decode(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,k=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<k;k+=5}while(c>=32);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push([a/1e6,b/1e6])}return o}
+const km=(p,q)=>{const r=Math.PI/180,x=(q[1]-p[1])*r*Math.cos((p[0]+q[0])/2*r),y=(q[0]-p[0])*r;return 6371*Math.hypot(x,y)};
+function build(pts,parts,est){ // parts: {i,j,time,road}
+  const d=[0],t=[0],road=Array(pts.length).fill('');
+  for(let i=1;i<pts.length;i++)d[i]=d[i-1]+km(pts[i-1],pts[i]);
+  for(const p of parts){const L0=d[p.j]-d[p.i];for(let k=p.i+1;k<=p.j;k++){t[k]=t[p.i]+(L0?p.time*(d[k]-d[p.i])/L0:0);road[k]=p.road}road[p.i]||=p.road}
+  const tot=d.at(-1),n=Math.max(2,Math.min(32,Math.ceil(tot/12))),S=[];let k=0;
+  for(let s=0;s<n;s++){const a=tot*s/n,b=tot*(s+1)/n,m=(a+b)/2,i0=k;
+    let im=k;while(im<pts.length-1&&d[im]<m)im++;while(k<pts.length-1&&d[k]<b)k++;
+    // vägen som täcker mest av biten
+    const L1={};for(let q=i0+1;q<=k;q++)L1[road[q]]=(L1[road[q]]||0)+d[q]-d[q-1];
+    const r=Object.entries(L1).sort((x,y)=>y[1]-x[1])[0]?.[0]||'';
+    S.push({i:i0,j:k,p:pts[im],km:a,kmEnd:b,t:t[im],ta:t[i0],tb:t[k],road:r,major:/^E ?\d|^(Riksväg )?\d{1,2}(\.\d+)?$/.test(r)})}
+  return{pts,S,km:tot,time:t.at(-1),est}
+}
+const nice=n=>{n=(n||[]).filter(Boolean);return n.find(x=>/^E ?\d/.test(x))||n.find(x=>/^\d+(\.\d+)?$/.test(x))||n[0]||''};
+const roadName=r=>!r?'Mindre väg':/^\d/.test(r)?'Väg '+r:r;
+async function routes(a,b){
+  try{
+    const q={locations:[{lat:a.lat,lon:a.lon},{lat:b.lat,lon:b.lon}],costing:'auto',alternates:2,units:'kilometers'};
+    const r=await get('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(q)),25000);
+    return[r.trip,...(r.alternates||[]).map(x=>x.trip)].map(t=>{const g=t.legs[0];return build(decode(g.shape),g.maneuvers.map(m=>({i:m.begin_shape_index,j:m.end_shape_index,time:m.time,road:nice(m.street_names)})))});
+  }catch(e){
+    const r=await get(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=polyline6&alternatives=true&steps=true`,25000);
+    if(r.code!=='Ok')throw e;
+    return r.routes.map(x=>{const p=decode(x.geometry),d=[0];for(let i=1;i<p.length;i++)d[i]=d[i-1]+km(p[i-1],p[i]);
+      const sc=d.at(-1)*1000/x.distance;let i=0,c=0;const parts=[];
+      for(const s of x.legs[0].steps){c+=s.distance/1000*sc;let j=i;while(j<p.length-1&&d[j]<c)j++;if(j>i)parts.push({i,j,time:(d[j]-d[i])/75*H,road:nice((s.ref||'').split(/; ?/).concat(s.name))});i=j}
+      if(i<p.length-1)parts.push({i,j:p.length-1,time:(d.at(-1)-d[i])/75*H,road:''});
+      return build(p,parts,true)});
+  }
+}
+
+/* ---------- väder: ger per punkt {t0, rows:[{T,Ts,Td,rain,snow,depth,gust,vis,code}]} timvis ---------- */
+const iso=t=>new Date(t*1000).toISOString().slice(0,16);
+async function openMeteo(S,a,b){
+  const v='temperature_2m,dew_point_2m,soil_temperature_0cm,rain,showers,snowfall,snow_depth,wind_gusts_10m,visibility,weather_code';
+  const r=await get(`https://api.open-meteo.com/v1/forecast?latitude=${S.map(s=>s.p[0].toFixed(3))}&longitude=${S.map(s=>s.p[1].toFixed(3))}&hourly=${v}&start_hour=${iso(a)}&end_hour=${iso(b)}&timeformat=unixtime&timezone=GMT&wind_speed_unit=ms`,20000);
+  const list=Array.isArray(r)?r:[r];if(list.length!==S.length)throw Error('ofullständigt svar');
+  return list.map(x=>{const h=x.hourly;return{t0:h.time[0],rows:h.time.map((_,i)=>({T:h.temperature_2m[i],Ts:h.soil_temperature_0cm?.[i],Td:h.dew_point_2m[i],rain:(h.rain[i]||0)+(h.showers[i]||0),snow:(h.snowfall[i]||0)/.7,depth:h.snow_depth?.[i]||0,gust:h.wind_gusts_10m[i],vis:h.visibility?.[i],code:h.weather_code[i]})).filter(q=>q.T!=null)}});
+}
+async function metNo(S,a,b){
+  const one=async s=>{
+    const ts=(await get(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${s.p[0].toFixed(3)}&lon=${s.p[1].toFixed(3)}`)).properties.timeseries.map(x=>({t:Date.parse(x.time)/1000,d:x.data}));
+    const rows=[];let k=0;const t0=Math.max(ts[0].t,Math.floor(a/H)*H);
+    for(let t=t0;t<=b;t+=H){while(k<ts.length-1&&ts[k+1].t<=t)k++;
+      if(k===ts.length-1&&t>ts[k].t)break;
+      const A=ts[k],B=ts[k+1]||A,f=B.t>A.t?(t-A.t)/(B.t-A.t):0,g=n=>A.d.instant.details[n]*(1-f)+B.d.instant.details[n]*f;
+      const T=g('air_temperature'),rh=Math.max(5,g('relative_humidity')),n=A.d.next_1_hours||A.d.next_6_hours,mm=(n?.details?.precipitation_amount||0)/(A.d.next_1_hours?1:6),y=n?.summary?.symbol_code||'';
+      const gm=Math.log(rh/100)+17.62*T/(243.12+T),sf=/snow/.test(y)?1:/sleet/.test(y)?.5:0;
+      rows.push({T,Td:243.12*gm/(17.62-gm),rain:mm*(1-sf),snow:mm*sf,depth:0,vis:/fog/.test(y)?800:null,clear:/clearsky|fair/.test(y)?1:0,code:0})}
+    return{t0,rows}};
+  const out=Array(S.length);let i=0;
+  await Promise.all(Array.from({length:5},async()=>{while(i<S.length){const n=i++;out[n]=await one(S[n])}}));
+  return out;
+}
+
+/* ---------- väglagsmodell ---------- */
+function simulate(w,major){ // följer vatten, is, snö och frost på vägbanan (mm) timme för timme
+  let wat=0,ice=0,sno=0,fr=0;
+  const r0=w.rows[0];if(r0&&!major&&r0.depth>.05&&r0.T<0)sno=1; // gammal packad snö på mindre vägar
+  return w.rows.map(r=>{
+    const Ts=r.Ts??r.T-(r.clear?2:.5),Tr=Math.max(r.T-4,Math.min(r.T+4,(r.T+Ts)/2));
+    const salt=major&&Tr>-7,frz=[56,57,66,67].includes(r.code);
+    sno+=r.snow;
+    if(Tr<-.2||frz){const k=frz?.7:salt?.3:.6;ice+=r.rain*k;wat+=r.rain*(1-k);const f=wat*(salt?.12:.5);ice+=f;wat-=f}else wat+=r.rain;
+    if(Tr>.3){const m=.5*Tr+.2,a=Math.min(ice,m),b=Math.min(sno,m);ice-=a;sno-=b;wat+=a+b}
+    else if(salt){const a=ice*.3;ice-=a;wat+=a*.5}
+    sno*=major?(r.snow>.3?.75:.5):(r.snow>.3?.95:.9);
+    wat=Math.min(wat,1.2);wat=Math.max(0,wat*.85-.03-.02*Math.max(0,r.T-r.Td));
+    fr=Tr<0&&Tr<r.Td-.2?Math.min(.3,fr+(salt?.04:.08)):Math.max(0,fr*.6-.01);
+    let c=0,why='Ingen nederbörd att räkna med';
+    if(wat>.08||r.rain>.05){c=1;why=r.rain>=4?'Kraftigt regn, risk för vattenplaning':r.rain>.05?(r.rain<.5?'Lätt regn':'Regn'):'Vägen är våt efter tidigare nederbörd'}
+    if(c===1&&Tr<=.5){c=2;why='Blöt väg nära noll grader kan frysa på'}
+    if(fr>.05&&c<2){c=2;why='Frost kan bildas på vägen'}
+    if(sno>.25||r.snow>.2){c=3;why=Tr>-.5?'Slask eller blöt snö på vägen':r.snow>.2?(r.snow>1.5?'Kraftigt snöfall':'Snöfall'):'Snö ligger kvar på vägen'}
+    if(ice>.2||frz&&r.rain>.05){c=4;why=frz?'Underkylt regn':'Vatten har frusit till is på vägen'}
+    if(c>=3&&r.gust>=14)why+=', snödrev i byarna';
+    if(r.vis!=null&&r.vis<1000)why+=', dimma';
+    return{c,why,T:r.T,Tr,wet:r.rain>=4}});
+}
+const at=(s,t)=>s.sim[Math.round((t-s.t0)/H)]||null;
+function trip(R,dep){return R.S.map(s=>at(s,dep+s.t))}
+const worst=x=>x.some(v=>!v)?-1:Math.max(...x.map(v=>v.c));
+
+/* ---------- flöde ---------- */
+let RR=[],cur=0,dep0=0,dep=0,run=0,src='';
+const say=(m)=>{$('msg').hidden=!m;$('msg').textContent=m||''};
+async function weather(R){
+  if(R.done)return;
+  const now=Date.now()/1000,a=Math.floor((dep0-24*H)/H)*H,b=Math.ceil((dep0+R.time+13*H)/H)*H;
+  let w;try{w=await openMeteo(R.S,a,Math.min(b,now+15*24*H));src='Open-Meteo'}
+  catch{w=await metNo(R.S,a,b);src='MET Norway (utan väder bakåt i tiden, så tidigare snö och is kan saknas)'}
+  R.S.forEach((s,i)=>{s.t0=w[i].t0;s.sim=simulate(w[i],s.major)});R.src=src;R.done=true;
+}
+async function go(){
+  const n=++run;hideSug();document.activeElement?.blur();
+  $('go').disabled=true;$('sheet').hidden=true;
+  try{
+    dep0=dep=new Date($('when').value).getTime()/1000;const now=Date.now()/1000;
+    if(!dep)throw Error('Välj en avresetid.');
+    if(dep<now-2*H)throw Error('Avresetiden har redan passerat.');
+    if(dep>now+9*24*H)throw Error('Prognosen räcker bara ungefär nio dagar fram.');
+    say('Letar upp platserna…');const a=await resolve('from'),b=await resolve('to');
+    say('Räknar ut rutten…');let r;try{r=await routes(a,b)}catch{throw Error('Kunde inte hämta någon rutt. Försök igen om en stund.')}
+    say('Hämtar väder längs vägen…');try{await weather(r[0])}catch{throw Error('Kunde inte hämta vädret. Försök igen om en stund.')}
+    if(n!==run)return;
+    RR=r;cur=0;store.set('last',{from:a,to:b});say('');
+    $('form').hidden=true;$('mini').hidden=false;$('mini').firstChild.textContent=`${a.name} till ${b.name}`;
+    $('sheet').hidden=false;$('sheet').classList.remove('open');draw(true);
+    for(let i=1;i<r.length;i++){try{await weather(r[i])}catch{}if(n!==run)return;drawAlts()}
+  }catch(e){if(n===run){edit();say(e.message)}}
+  finally{if(n===run)$('go').disabled=false}
+}
+const edit=()=>{$('form').hidden=false;$('mini').hidden=true;$('sheet').hidden=true};
+
+const pickRoute=async i=>{if(!RR[i].done){try{await weather(RR[i])}catch{return}}cur=i;draw(true)};
+function drawAlts(){
+  $('altbox').hidden=RR.length<2;
+  $('alts').innerHTML=RR.map((R,i)=>{const w=R.done?worst(trip(R,dep)):-1,by={};R.S.forEach(s=>by[s.road]=(by[s.road]||0)+1);
+    const via=Object.entries(by).filter(x=>x[0]).sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>roadName(x[0])).join(', ');
+    return`<button data-i="${i}" aria-pressed="${i===cur}">${dur(R.time)}, ${Math.round(R.km)} km<small>${esc(via)}</small>${w>=0?`<small>Värst: ${CLS[w].toLowerCase()}</small><i style="background:${col(w)}"></i>`:''}</button>`}).join('');
+}
+$('alts').onclick=e=>{const b=e.target.closest('button');if(b)pickRoute(+b.dataset.i)};
+function draw(fit){
+  const R=RR[cur],x=trip(R,dep),S=R.S,css=getComputedStyle(document.documentElement);
+  layer.clearLayers();
+  RR.forEach((q,i)=>{if(i!==cur)L.polyline(q.pts,{color:'#8b96a1',weight:5,opacity:.75}).on('click',()=>pickRoute(i)).addTo(layer)});
+  L.polyline(R.pts,{color:mq.matches?'#000':'#fff',weight:11}).addTo(layer);
+  // slå ihop bitar i rad med samma väglag
+  const G=[];S.forEach((s,i)=>{const v=x[i],g=G.at(-1);const c=v?v.c:-1;
+    if(g&&g.c===c){g.j=s.j;g.kmEnd=s.kmEnd;g.tb=s.tb;g.v.push(v);g.s.push(s)}else G.push({c,i:s.i,j:s.j,km:s.km,kmEnd:s.kmEnd,ta:s.ta,tb:s.tb,v:[v],s:[s]})});
+  for(const g of G)g.line=L.polyline(R.pts.slice(g.i,g.j+1),{color:g.c<0?'#8b96a1':css.getPropertyValue('--c'+g.c).trim(),weight:7}).addTo(layer);
+  for(const p of[R.pts[0],R.pts.at(-1)])L.marker(p,{icon:L.divIcon({className:'',html:'<div class="pin"></div>',iconSize:[18,18]}),interactive:false}).addTo(layer);
+
+  const w=Math.max(...G.map(g=>g.c)),bad=G.filter(g=>g.c===w),L1=bad.reduce((a,g)=>a+g.kmEnd-g.km,0),miss=G.some(g=>g.c<0);
+  const big=bad.slice().sort((a,b)=>(b.kmEnd-b.km)-(a.kmEnd-a.km))[0];
+  $('head').textContent=w<0?'Prognos saknas för den tiden':w===0?'Torrt hela vägen':L1>R.km*.95?`${CLS[w]} hela vägen`:`${CLS[w]} på ${Math.round(L1)} km, ${bad.length>1?'mest':'från'} runt ${hhmm(dep+big.ta)}`;
+  $('sum').textContent=`${dur(R.time)}, ${Math.round(R.km)} km. Framme ${dayhm(dep+R.time)}${R.est?' (restiden är grovt uppskattad)':''}${miss&&w>=0?'. Prognos saknas för en del.':''}`;
+  $('strip').innerHTML=G.map(g=>`<div style="flex:${(g.kmEnd-g.km).toFixed(2)};background:${g.c<0?'#8b96a1':col(g.c)}"></div>`).join('');
+  $('strip').setAttribute('aria-label',G.map(g=>`${CLS[g.c]||'Okänt'} ${Math.round(g.kmEnd-g.km)} km`).join(', '));
+  $('t0').textContent='Start '+dayhm(dep);$('t1').textContent='Mål '+hhmm(dep+R.time);
+  $('key').innerHTML=[...new Set(G.map(g=>g.c))].filter(c=>c>=0).sort().map(c=>`<span><span class="dot" style="background:${col(c)}"></span>${CLS[c]}</span>`).join('');
+  $('deps').innerHTML=Array.from({length:13},(_,h)=>{const d=dep0+h*H,q=worst(trip(R,d));return q<0?'':`<button data-d="${d}" aria-pressed="${d===dep}" aria-label="${dayhm(d)}, värst ${CLS[q]}">${hhmm(d)}<i style="background:${col(q)}"></i></button>`}).join('');
+  drawAlts();
+  $('list').innerHTML=G.map((g,i)=>{const T=g.v.filter(Boolean).map(v=>Math.round(v.T)),lo=Math.min(...T),hi=Math.max(...T),rd=[...new Set(g.s.map(s=>roadName(s.road)))].slice(0,3).join(', ');
+    const cnt={};g.v.filter(Boolean).forEach(v=>cnt[v.why]=(cnt[v.why]||0)+1);const why=g.v.find(v=>v?.wet)?.why||Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Ingen prognos';
+    return`<li><button data-i="${i}"><i style="background:${g.c<0?'#8b96a1':col(g.c)}"></i><b>${CLS[g.c]||'Okänt'}</b><span>${hhmm(dep+g.ta)}–${hhmm(dep+g.tb)}</span><span class="why">${esc(why)}. ${T.length?(lo===hi?lo:lo+' till '+hi)+' °C. ':''}${Math.round(g.kmEnd-g.km)} km på ${esc(rd)}.</span></button></li>`}).join('');
+  $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('sheet').classList.remove('open');fitTo(G[b.dataset.i].line.getBounds())};
+  $('src').textContent=`Väder: ${R.src}. Rutt och karta: OpenStreetMap.`;
+  const a=place.from,b=place.to,mid=R.pts[R.S[R.S.length>>1].i];
+  $('gm').href=`https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}`+(cur?`&waypoints=${mid[0].toFixed(5)},${mid[1].toFixed(5)}`:'');
+  if(fit)fitTo(L.latLngBounds(R.pts));
+}
+function fitTo(b){const wide=innerWidth>=800;map.fitBounds(b,wide?{paddingTopLeft:[420,30],paddingBottomRight:[30,30]}:{paddingTopLeft:[24,$('search').offsetHeight+30],paddingBottomRight:[24,Math.min(innerHeight*.5,$('sheet').offsetHeight)+16],maxZoom:13})}
+$('deps').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=$('deps').scrollLeft;dep=+b.dataset.d;draw();$('deps').scrollLeft=x};
+$('grip').onclick=()=>$('sheet').classList.toggle('open');
+let gy=null;$('grip').addEventListener('touchstart',e=>gy=e.touches[0].clientY,{passive:true});
+$('grip').addEventListener('touchend',e=>{const d=e.changedTouches[0].clientY-gy;if(Math.abs(d)>25){e.preventDefault();$('sheet').classList.toggle('open',d<0)}});
+$('mini').onclick=edit;
+$('swap').onclick=()=>{[$('from').value,$('to').value]=[$('to').value,$('from').value];[place.from,place.to]=[place.to,place.from]};
+$('search').onsubmit=e=>{e.preventDefault();go()};
+
+const last=store.get('last')||{from:{name:'Linköping',q:'Linköping',lat:58.4108,lon:15.6214},to:{name:'Orsa Grönklitt',q:'Orsa Grönklitt',lat:61.2077,lon:14.5378}};
+for(const id of['from','to']){place[id]=last[id];$(id).value=last[id].q}
+{const d=new Date();d.setMinutes(Math.ceil(d.getMinutes()/15)*15,0,0);$('when').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}
+}
+</script>
+</body>
+</html>

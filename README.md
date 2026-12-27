@@ -1,0 +1,7 @@
+# Väglag
+
+Visar väntat väglag längs en bilrutt, vid den tid du beräknas vara där.
+
+Väglaget är en uppskattning från väderprognoser, inte en mätning. Kolla även Trafikverkets väglagskarta innan du åker.
+
+Rutt och karta: OpenStreetMap. Väder: Open-Meteo, med MET Norway som reserv.
