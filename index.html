@@ -57,11 +57,13 @@ p{margin:0}.dim{color:var(--dim)}.sm{font-size:14px}
 .row small{display:block;color:var(--dim)}
 .row i{display:block;height:7px;border-radius:4px;margin-top:5px}
 #deps button{padding:8px 10px}
-#list{list-style:none;margin:0;padding:0}
-#list button{display:grid;grid-template-columns:7px 1fr auto;gap:0 12px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 0;text-align:left}
-#list i{border-radius:4px;grid-row:1/3}
-#list b{font-weight:650}
-#list .why{grid-column:2/4;font-size:14px;color:var(--dim)}
+
+.lst{list-style:none;margin:0;padding:0}
+#list button,#tvlist li{display:grid;grid-template-columns:7px 1fr auto;gap:0 12px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 0;text-align:left}
+.lst i{border-radius:4px;grid-row:1/3}
+.lst b{font-weight:650}
+.lst .why{grid-column:2/4;font-size:14px;color:var(--dim)}
+#tvform{margin-top:8px}.link{border:0;background:none;padding:0;min-height:44px;text-decoration:underline;font-size:14px;color:var(--dim)}
 .act{display:grid;margin-top:14px}
 .act a{display:grid;place-items:center;text-decoration:none}
 details{margin-top:18px;font-size:14px;color:var(--dim)}summary{min-height:32px;cursor:pointer}
@@ -104,10 +106,15 @@ details{margin-top:18px;font-size:14px;color:var(--dim)}summary{min-height:32px;
       <h2>Om du åker vid en annan tid</h2>
       <div id="deps" class="row"></div>
       <div id="altbox"><h2>Vägval</h2><div id="alts" class="row"></div></div>
+      <h2>Rapporterat av Trafikverket just nu</h2>
+      <p id="tvmsg" class="sm dim"></p>
+      <ul id="tvlist" class="lst"></ul>
+      <form id="tvform" class="go" autocomplete="off" hidden><input id="tvkey" type="password" autocomplete="off" aria-label="API-nyckel från Trafikverket" placeholder="API-nyckel"><button class="pri">Spara</button></form>
+      <button id="tvdel" type="button" class="link" hidden>Ta bort nyckeln</button>
       <h2>Sträcka för sträcka</h2>
-      <ul id="list"></ul>
+      <ul id="list" class="lst"></ul>
       <details><summary>Så räknas väglaget ut</summary>
-        <p>Appen tar vädret timme för timme längs rutten, vid den tid du beräknas vara där. Den följer regn, snö, vägbanans uppskattade temperatur, frost och upptorkning från dygnet innan. E-vägar och riksvägar antas vara bättre plogade och saltade än mindre vägar.</p>
+        <p>Appen tar vädret timme för timme längs rutten, vid den tid du beräknas vara där. Den följer regn, snö, vägbanans uppskattade temperatur, frost och upptorkning från dygnet innan. E-vägar och riksvägar antas vara bättre plogade och saltade än mindre vägar. Med en nyckel från Trafikverket höjs varningen där de rapporterar sämre väglag än prognosen, på bitar du kör inom tre timmar. Den sänks aldrig.</p>
         <p style="margin-top:8px">Det är en uppskattning, inte en mätning. Lokal halka, till exempel på broar och i skugga, kan missas. Kolla även <a href="https://www.trafikverket.se/trafikinformation/vag/">Trafikverkets väglagskarta</a> innan du åker.</p>
         <p id="src" style="margin-top:8px"></p></details>
     </div>
@@ -250,8 +257,61 @@ function simulate(w,major){ // följer vatten, is, snö och frost på vägbanan 
     return{c,why,T:r.T,Tr,wet:r.rain>=4}});
 }
 const at=(s,t)=>s.sim[Math.round((t-s.t0)/H)]||null;
-function trip(R,dep){return R.S.map(s=>at(s,dep+s.t))}
+function trip(R,dep){return R.S.map(s=>{const v=at(s,dep+s.t),x=s.rep;
+  if(!x||x.ConditionCode<2||dep+s.t>Date.now()/1000+3*H)return v;const c=TVC[x.ConditionCode];
+  return v&&v.c>=c?v:{...v,c,why:'Trafikverket rapporterar: '+(tvText(x)||x.ConditionText||TV[x.ConditionCode]),T:v?.T}})}
 const worst=x=>x.some(v=>!v)?-1:Math.max(...x.map(v=>v.c));
+
+/* ---------- Trafikverkets rapporterade väglag ---------- */
+const TV=['','Normalt','Risk för halka eller besvärligt','Mycket besvärligt','Is- eller snövägbana'],TVC=[0,0,2,3,4];
+let tv=null; // {err} eller {rows}
+const arr=v=>v==null?[]:Array.isArray(v)?v:[v];
+async function tvFetch(key,pts){
+  let a=90,b=180,c=-90,d=-180;for(const p of pts){a=Math.min(a,p[0]);c=Math.max(c,p[0]);b=Math.min(b,p[1]);d=Math.max(d,p[1])}
+  const ask=box=>fetch('https://api.trafikinfo.trafikverket.se/v2/data.json',{method:'POST',headers:{'Content-Type':'text/xml'},body:`<REQUEST><LOGIN authenticationkey="${esc(key)}"/><QUERY objecttype="RoadCondition" namespace="Road.TrafficInfo" schemaversion="1.3" limit="10000"><FILTER><AND><EQ name="Deleted" value="false"/>${box?`<INTERSECTS name="Geometry.WGS84" shape="box" value="${(b-.02).toFixed(4)} ${(a-.02).toFixed(4)}, ${(d+.02).toFixed(4)} ${(c+.02).toFixed(4)}"/>`:''}</AND></FILTER>${['Id','ConditionCode','ConditionText','ConditionInfo','Cause','Warning','LocationText','RoadNumber','StartTime','EndTime','ModifiedTime','Geometry.WGS84'].map(x=>`<INCLUDE>${x}</INCLUDE>`).join('')}</QUERY></REQUEST>`});
+  let r=await ask(true);if(r.status===400)r=await ask(false);
+  if(r.status===401||r.status===403)throw Error('key');
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const res=(await r.json()).RESPONSE?.RESULT?.[0];if(!res||res.ERROR)throw Error('svar');
+  const now=Date.now();
+  return arr(res.RoadCondition).filter(x=>x.ConditionCode>=1&&x.ConditionCode<=4&&!(Date.parse(x.StartTime)>now)&&!(Date.parse(x.EndTime)<now)).map(x=>{
+    // WKT: varje parentes utan inre parentes är en linje med "lon lat"
+    const lines=[...String(x.Geometry?.WGS84||'').matchAll(/\(([^()]+)\)/g)].map(m=>m[1].split(',').map(q=>q.trim().split(/\s+/).map(Number)).map(q=>[q[1],q[0]]));
+    const all=lines.flat();return{...x,lines,box:[Math.min(...all.map(p=>p[0])),Math.min(...all.map(p=>p[1])),Math.max(...all.map(p=>p[0])),Math.max(...all.map(p=>p[1]))]}}).filter(x=>x.lines.length);
+}
+function near(p,line){ // km från punkt till linje
+  const k=111.2,c=Math.cos(p[0]*Math.PI/180)*k;let m=1e9;
+  const q=line.map(v=>[(v[1]-p[1])*c,(v[0]-p[0])*k]);if(q.length===1)return Math.hypot(...q[0]);
+  for(let i=1;i<q.length;i++){const[x,y]=q[i-1],dx=q[i][0]-x,dy=q[i][1]-y,L2=dx*dx+dy*dy,u=L2?Math.max(0,Math.min(1,-(x*dx+y*dy)/L2)):0;m=Math.min(m,Math.hypot(x+u*dx,y+u*dy))}
+  return m}
+function tvMatch(R){ // vilka rapporter rutten verkligen följer, inte bara korsar
+  const P=[];let d=0,next=0;for(let i=0;i<R.pts.length;i++){if(i)d+=km(R.pts[i-1],R.pts[i]);if(d>=next){P.push({p:R.pts[i],km:d});next=d+.4}}
+  R.tv=[];for(const s of R.S)s.rep=null;
+  for(const x of tv.rows){const hit=P.filter(q=>q.p[0]>x.box[0]-.002&&q.p[0]<x.box[2]+.002&&q.p[1]>x.box[1]-.004&&q.p[1]<x.box[3]+.004&&x.lines.some(l=>near(q.p,l)<.1));
+    if(hit.length<3)continue;
+    R.tv.push({x,km:hit[0].km,len:hit.length*.4});
+    for(const s of R.S)if(hit.filter(q=>q.km>=s.km&&q.km<s.kmEnd).length>=3&&(s.rep?.ConditionCode||0)<x.ConditionCode)s.rep=x}
+  R.tv.sort((a,b)=>a.km-b.km)}
+const tvText=x=>[...arr(x.ConditionInfo),...arr(x.Warning),...arr(x.Cause)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ');
+async function loadTv(){
+  const key=store.get('tvkey');tv=null;if(!key)return;
+  try{tv={rows:await tvFetch(key,RR.flatMap(r=>r.pts))};RR.forEach(tvMatch)}catch(e){tv={err:e.message==='key'?'Trafikverket godtog inte nyckeln. Kontrollera den och spara igen.':'Trafikverkets väglag kunde inte hämtas just nu. Kartan visar bara prognosen.'}}
+}
+function drawTv(R){
+  const key=store.get('tvkey');let m='',L=[];
+  if(!key)m='Lägg in en gratis API-nyckel från <a href="https://data.trafikverket.se/get-started" target="_blank" rel="noopener">Trafikverket</a> för att se det här. Nyckeln sparas bara i den här webbläsaren.';
+  else if(!tv)m='Hämtar…';else if(tv.err)m=esc(tv.err);
+  else{L=(R.tv||[]).filter(t=>t.x.ConditionCode>1);const n=(R.tv||[]).length;
+    m=!n?'Ingen rapport hittades för den här rutten.':L.length?'':`Normalt väglag på de ${n} delsträckor som är rapporterade.`}
+  $('tvmsg').innerHTML=m;$('tvmsg').hidden=!m;
+  $('tvform').hidden=!!key&&!(tv?.err||'').startsWith('Trafikverket godtog');$('tvdel').hidden=!key;
+  $('tvlist').innerHTML=L.map(t=>{const x=t.x,d=Date.parse(x.ModifiedTime)/1000,why=tvText(x);
+    return`<li><i style="background:${col(TVC[x.ConditionCode])}"></i><b>${esc(x.ConditionText||TV[x.ConditionCode])}</b><span>${d?dayhm(d):''}</span><span class="why">${why?esc(why)+'. ':''}${esc(x.LocationText||x.RoadNumber||'')}, ungefär ${Math.round(t.km)} km in på resan.</span></li>`}).join('');
+}
+const loadDraw=async n=>{await loadTv();if(n===run)draw()};
+$('tvform').onsubmit=async e=>{e.preventDefault();const k=$('tvkey').value.trim();if(!k)return;store.set('tvkey',k);$('tvkey').value='';if(!store.get('tvkey')){$('tvmsg').hidden=false;$('tvmsg').textContent='Webbläsaren tillåter inte att nyckeln sparas. Prova utan privat surfning.';return}
+  $('tvmsg').hidden=false;$('tvmsg').textContent='Hämtar…';loadDraw(run)};
+$('tvdel').onclick=()=>{store.set('tvkey',null);tv=null;RR.forEach(r=>{r.tv=null;r.S.forEach(s=>s.rep=null)});draw()};
 
 /* ---------- flöde ---------- */
 let RR=[],cur=0,dep0=0,dep=0,run=0,src='';
@@ -277,7 +337,7 @@ async function go(){
     if(n!==run)return;
     RR=r;cur=0;store.set('last',{from:a,to:b});say('');
     $('form').hidden=true;$('mini').hidden=false;$('mini').firstChild.textContent=`${a.name} till ${b.name}`;
-    $('sheet').hidden=false;$('sheet').classList.remove('open');draw(true);
+    $('sheet').hidden=false;$('sheet').classList.remove('open');tv=null;draw(true);loadDraw(n);
     for(let i=1;i<r.length;i++){try{await weather(r[i])}catch{}if(n!==run)return;drawAlts()}
   }catch(e){if(n===run){edit();say(e.message)}}
   finally{if(n===run)$('go').disabled=false}
@@ -313,11 +373,12 @@ function draw(fit){
   $('key').innerHTML=[...new Set(G.map(g=>g.c))].filter(c=>c>=0).sort().map(c=>`<span><span class="dot" style="background:${col(c)}"></span>${CLS[c]}</span>`).join('');
   $('deps').innerHTML=Array.from({length:13},(_,h)=>{const d=dep0+h*H,q=worst(trip(R,d));return q<0?'':`<button data-d="${d}" aria-pressed="${d===dep}" aria-label="${dayhm(d)}, värst ${CLS[q]}">${hhmm(d)}<i style="background:${col(q)}"></i></button>`}).join('');
   drawAlts();
-  $('list').innerHTML=G.map((g,i)=>{const T=g.v.filter(Boolean).map(v=>Math.round(v.T)),lo=Math.min(...T),hi=Math.max(...T),rc={},rd=(g.s.forEach(s=>rc[roadName(s.road)]=(rc[roadName(s.road)]||0)+1),Object.entries(rc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', '));
+  $('list').innerHTML=G.map((g,i)=>{const T=g.v.filter(v=>v?.T!=null).map(v=>Math.round(v.T)),lo=Math.min(...T),hi=Math.max(...T),rc={},rd=(g.s.forEach(s=>rc[roadName(s.road)]=(rc[roadName(s.road)]||0)+1),Object.entries(rc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', '));
     const cnt={};g.v.filter(Boolean).forEach(v=>cnt[v.why]=(cnt[v.why]||0)+1);const why=g.v.find(v=>v?.wet)?.why||Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Ingen prognos';
     return`<li><button data-i="${i}"><i style="background:${g.c<0?'#8b96a1':col(g.c)}"></i><b>${CLS[g.c]||'Okänt'}</b><span>${hhmm(dep+g.ta)}–${hhmm(dep+g.tb)}</span><span class="why">${esc(why)}. ${T.length?(lo===hi?lo:lo+' till '+hi)+' °C. ':''}${Math.round(g.kmEnd-g.km)} km på ${esc(rd)}.</span></button></li>`}).join('');
   $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('sheet').classList.remove('open');fitTo(G[b.dataset.i].line.getBounds())};
-  $('src').textContent=`Väder: ${R.src}. Rutt och karta: OpenStreetMap.`;
+  drawTv(R);
+  $('src').textContent=`Väder: ${R.src}. Rutt och karta: OpenStreetMap.${tv?.rows?' Rapporterat väglag: Trafikverket.':''}`;
   const a=place.from,b=place.to,mid=R.pts[R.S[R.S.length>>1].i];
   $('gm').href=`https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${a.lat},${a.lon}&destination=${b.lat},${b.lon}`+(cur?`&waypoints=${mid[0].toFixed(5)},${mid[1].toFixed(5)}`:'');
   if(fit)fitTo(L.latLngBounds(R.pts));
